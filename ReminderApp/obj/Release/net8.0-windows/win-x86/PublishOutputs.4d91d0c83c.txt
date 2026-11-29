@@ -1,0 +1,2 @@
+C:\Users\Mads\source\repos\randomScripts\ReminderApp\bin\Release\net8.0-windows\publish\win-x86\ReminderApp.pdb
+C:\Users\Mads\source\repos\randomScripts\ReminderApp\bin\Release\net8.0-windows\publish\win-x86\ReminderApp.exe

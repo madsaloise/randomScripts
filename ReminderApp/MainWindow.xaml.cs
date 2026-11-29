@@ -22,6 +22,8 @@ namespace ReminderApp
         private readonly Dictionary<string, DateTime> _notified = new();
         private WinForms.NotifyIcon? _tray;
         private bool _exiting;
+        private readonly OrderHallSync _orderHall = new();
+        private OrderHallWindow? _orderHallWindow;
 
         public MainWindow()
         {
@@ -29,6 +31,15 @@ namespace ReminderApp
             _reminders = _store.Load();
 
             InitTrayIcon();
+
+            // WoW order hall timers from the OrderHallExport addon become reminders
+            _orderHall.Updated += () =>
+            {
+                if (!_orderHall.ApplyTo(_reminders)) return;
+                SaveAndRefresh();
+                CheckDueNotifications();
+            };
+            _orderHall.Reload();
 
             _focusTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(15) };
             _focusTimer.Tick += FocusTimer_Tick;
@@ -49,6 +60,7 @@ namespace ReminderApp
         {
             var menu = new WinForms.ContextMenuStrip();
             menu.Items.Add("Vis", null, (_, _) => ShowFromTray());
+            menu.Items.Add("Order Hall", null, (_, _) => ShowOrderHall());
             menu.Items.Add("Afslut", null, (_, _) => ExitApp());
 
             _tray = new WinForms.NotifyIcon
@@ -86,6 +98,7 @@ namespace ReminderApp
         private void ExitApp()
         {
             _exiting = true;
+            _orderHall.Dispose();
             if (_tray != null) { _tray.Visible = false; _tray.Dispose(); _tray = null; }
             Application.Current.Shutdown();
         }
@@ -243,6 +256,20 @@ namespace ReminderApp
                 _reminders.Remove(r);
                 SaveAndRefresh();
             }
+        }
+
+        private void BtnOrderHall_Click(object sender, RoutedEventArgs e) => ShowOrderHall();
+
+        private void ShowOrderHall()
+        {
+            if (_orderHallWindow == null)
+            {
+                _orderHallWindow = new OrderHallWindow(_orderHall);
+                _orderHallWindow.Closed += (_, _) => _orderHallWindow = null;
+                _orderHallWindow.Show();
+            }
+            if (_orderHallWindow.WindowState == WindowState.Minimized) _orderHallWindow.WindowState = WindowState.Normal;
+            _orderHallWindow.Activate();
         }
 
         private void ChkShowDone_Changed(object sender, RoutedEventArgs e) => RefreshGrid();

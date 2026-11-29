@@ -22,6 +22,8 @@
             <Button x:Name="BtnSnoozeCustom" Content="Udskyd..."                 Click="BtnSnoozeCustom_Click"/>
             <Separator Width="10" Visibility="Hidden"/>
             <Button x:Name="BtnDelete"       Content="Slet"                      Click="BtnDelete_Click"/>
+            <Separator Width="10" Visibility="Hidden"/>
+            <Button x:Name="BtnOrderHall"    Content="Order Hall..."             Click="BtnOrderHall_Click"/>
         </WrapPanel>
         <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" Margin="6">
             <CheckBox x:Name="ChkShowDone" Content="Vis afsluttede" VerticalAlignment="Center" Margin="4,0"

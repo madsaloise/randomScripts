@@ -1,0 +1,8 @@
+## Interface: 70300
+## Title: Order Hall Export
+## Notes: Snapshots order hall work orders, missions, research and artifact progress for the Order Hall Tracker desktop app.
+## Author: madschrois
+## Version: 1.0.0
+## SavedVariables: OrderHallExportDB
+
+OrderHallExport.lua

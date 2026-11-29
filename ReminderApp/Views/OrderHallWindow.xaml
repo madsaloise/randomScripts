@@ -1,0 +1,171 @@
+<Window x:Class="ReminderApp.Views.OrderHallWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="Order Hall" Height="760" Width="900"
+        Icon="/app.ico"
+        WindowStartupLocation="CenterScreen">
+    <Window.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+        <Style TargetType="Button">
+            <Setter Property="Margin" Value="4"/>
+            <Setter Property="Padding" Value="10,4"/>
+        </Style>
+        <Style TargetType="GroupBox">
+            <Setter Property="Margin" Value="0,0,0,10"/>
+            <Setter Property="Padding" Value="6"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style x:Key="Muted" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="Gray"/>
+            <Setter Property="FontWeight" Value="Normal"/>
+            <Setter Property="TextWrapping" Value="Wrap"/>
+        </Style>
+        <Style x:Key="Empty" TargetType="TextBlock" BasedOn="{StaticResource Muted}">
+            <Setter Property="FontStyle" Value="Italic"/>
+            <Setter Property="Visibility" Value="Collapsed"/>
+        </Style>
+
+        <!-- countdown row shared by work orders, research and missions -->
+        <DataTemplate x:Key="TimerRowTemplate">
+            <Border x:Name="Root" Padding="6,4" Margin="0,0,0,4" BorderThickness="1" BorderBrush="#E3E3E3">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*"/>
+                        <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Text="{Binding Title}" FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding Detail}" Style="{StaticResource Muted}"/>
+                        <ProgressBar Value="{Binding Progress, Mode=OneWay}" Maximum="1" Height="5" Margin="0,4,0,0"/>
+                    </StackPanel>
+                    <TextBlock Grid.Column="1" Text="{Binding Status}" Margin="12,0,0,0"
+                               VerticalAlignment="Center" FontWeight="Normal"/>
+                </Grid>
+            </Border>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding IsHighlighted}" Value="True">
+                    <Setter TargetName="Root" Property="BorderBrush" Value="#E0B252"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsReady}" Value="True">
+                    <Setter TargetName="Root" Property="Background" Value="#E6F4EA"/>
+                </DataTrigger>
+            </DataTemplate.Triggers>
+        </DataTemplate>
+    </Window.Resources>
+
+    <DockPanel LastChildFill="True">
+        <DockPanel DockPanel.Dock="Top" Margin="6" LastChildFill="True">
+            <Button DockPanel.Dock="Right" Content="Genindlæs"          Click="BtnReload_Click"/>
+            <Button DockPanel.Dock="Right" Content="Vælg fil..."        Click="BtnPickFile_Click"/>
+            <Button DockPanel.Dock="Right" Content="Vælg WoW-mappe..."  Click="BtnPickFolder_Click"/>
+            <TextBlock x:Name="TxtPath" VerticalAlignment="Center" Margin="4,0" Foreground="Gray"
+                       TextTrimming="CharacterEllipsis"/>
+        </DockPanel>
+        <TextBlock x:Name="TxtStatus" DockPanel.Dock="Bottom" Margin="10,4" Foreground="Gray" TextWrapping="Wrap"/>
+
+        <Grid>
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="210"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <ListBox x:Name="LstCharacters" Margin="6,0,0,0" SelectionChanged="LstCharacters_SelectionChanged">
+                <ListBox.ItemTemplate>
+                    <DataTemplate>
+                        <StackPanel Margin="2,4">
+                            <TextBlock Text="{Binding Name}" FontWeight="SemiBold" Foreground="{Binding ClassColor}"/>
+                            <TextBlock Text="{Binding Realm}" Foreground="Gray"/>
+                            <TextBlock Text="{Binding UpdatedText}" Foreground="Gray" FontSize="11"/>
+                        </StackPanel>
+                    </DataTemplate>
+                </ListBox.ItemTemplate>
+            </ListBox>
+
+            <ScrollViewer Grid.Column="1" VerticalScrollBarVisibility="Auto" Padding="10,0">
+                <StackPanel x:Name="Details">
+                    <TextBlock x:Name="TxtNoData" Style="{StaticResource Muted}" Margin="0,20" FontSize="14"
+                               Text="Ingen data endnu. Installer OrderHallExport-addon'et, log ind på en karakter og skriv /reload (eller log ud) – vælg derefter din WoW-mappe ovenfor."/>
+
+                    <StackPanel x:Name="CharacterPanel">
+                        <TextBlock Text="{Binding Name}" FontSize="20" FontWeight="SemiBold" Foreground="{Binding ClassColor}"/>
+                        <TextBlock Text="{Binding Summary}" Style="{StaticResource Muted}"/>
+                        <TextBlock Text="{Binding Currencies}" Margin="0,2,0,10" TextWrapping="Wrap"/>
+
+                        <GroupBox Header="Artifact">
+                            <StackPanel>
+                                <TextBlock Text="{Binding ArtifactName}" FontWeight="SemiBold"/>
+                                <TextBlock Text="{Binding ArtifactTraits}" FontWeight="Normal"/>
+                                <ProgressBar Value="{Binding ArtifactProgress, Mode=OneWay}" Maximum="1" Height="6" Margin="0,4"/>
+                                <TextBlock Text="{Binding ArtifactNext}" Style="{StaticResource Muted}"/>
+                                <TextBlock Text="{Binding KnowledgeText}" FontWeight="SemiBold" Margin="0,6,0,0"/>
+                                <TextBlock Text="{Binding NotesInBags}" Foreground="#B26A00" FontWeight="SemiBold"/>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <GroupBox Header="Work orders (inkl. Artifact Research Notes)">
+                            <StackPanel>
+                                <ItemsControl ItemsSource="{Binding WorkOrders}" ItemTemplate="{StaticResource TimerRowTemplate}"/>
+                                <TextBlock x:Name="TxtNoWorkOrders" Style="{StaticResource Empty}" Text="Ingen work orders."/>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <GroupBox Header="Class hall research">
+                            <StackPanel>
+                                <TextBlock Text="{Binding ResearchSummary}" Style="{StaticResource Muted}" Margin="0,0,0,4"/>
+                                <ItemsControl ItemsSource="{Binding Research}" ItemTemplate="{StaticResource TimerRowTemplate}"/>
+                                <Expander Header="Valgte talents" FontWeight="Normal">
+                                    <ItemsControl ItemsSource="{Binding ResearchedTalents}" Margin="18,2,0,0"/>
+                                </Expander>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <GroupBox Header="Missions i gang">
+                            <StackPanel>
+                                <ItemsControl ItemsSource="{Binding Missions}" ItemTemplate="{StaticResource TimerRowTemplate}"/>
+                                <TextBlock x:Name="TxtNoMissions" Style="{StaticResource Empty}" Text="Ingen missions i gang."/>
+                            </StackPanel>
+                        </GroupBox>
+
+                        <GroupBox Header="Champions og troops">
+                            <ItemsControl ItemsSource="{Binding Followers}">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Grid Margin="0,1">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="170"/>
+                                                <ColumnDefinition Width="*"/>
+                                                <ColumnDefinition Width="Auto"/>
+                                            </Grid.ColumnDefinitions>
+                                            <TextBlock Text="{Binding Name}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding Info}" Style="{StaticResource Muted}"/>
+                                            <TextBlock Grid.Column="2" Text="{Binding Status}" FontWeight="Normal"/>
+                                        </Grid>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </GroupBox>
+
+                        <Expander Header="Tilgængelige missions" Margin="0,0,0,10">
+                            <ItemsControl ItemsSource="{Binding AvailableMissions}" Margin="0,4,0,0">
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,0,0,6">
+                                            <TextBlock x:Name="MissionName" Text="{Binding Name}" FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding Info}" Style="{StaticResource Muted}"/>
+                                            <TextBlock Text="{Binding Rewards}" TextWrapping="Wrap"/>
+                                        </StackPanel>
+                                        <DataTemplate.Triggers>
+                                            <DataTrigger Binding="{Binding IsRare}" Value="True">
+                                                <Setter TargetName="MissionName" Property="Foreground" Value="#0070DD"/>
+                                            </DataTrigger>
+                                        </DataTemplate.Triggers>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                        </Expander>
+                    </StackPanel>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </DockPanel>
+</Window>

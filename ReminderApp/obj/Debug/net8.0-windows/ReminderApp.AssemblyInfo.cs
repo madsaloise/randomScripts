@@ -14,7 +14,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("ReminderApp")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f7513eede36aa59adab904c94c097b2fee4e7f54")]
 [assembly: System.Reflection.AssemblyProductAttribute("ReminderApp")]
 [assembly: System.Reflection.AssemblyTitleAttribute("ReminderApp")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]
