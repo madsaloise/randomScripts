@@ -8,11 +8,16 @@ function Connect-QlikView {
         [int]$QmsPort = 4799,
         
         [Parameter(Mandatory = $false)]
-        [string]$InterfaceVersion = "IQMS"
+        [string]$InterfaceVersion = "IQMS9",
+
+        [Parameter(Mandatory = $false)]
+        [switch]$LoadOperations
     )
     
-    $scriptPath = "$PSScriptRoot\QlikClasses"
+    $scriptPath = "$PSScriptRoot\Clients"
     $qvClientPath = Join-Path $scriptPath "QlikViewClient.ps1"
+
+    Import-module -Name "$PSScriptRoot\Api\QMCFunctions.psm1" -Force
     
     if (-not (Test-Path $qvClientPath)) {
         throw "QlikViewClient.ps1 not found at: $qvClientPath"
@@ -20,7 +25,7 @@ function Connect-QlikView {
     
     . $qvClientPath
 
-    return [QMSClient]::new($QmsHost, $QmsPort, $InterfaceVersion)
+    return [QMSClient]::new($QmsHost, $QmsPort, $InterfaceVersion, [bool]$LoadOperations)
 }
 
 function Connect-SenseQRS {
@@ -30,7 +35,7 @@ function Connect-SenseQRS {
         [string]$SenseServer
     )
     
-    $scriptPath = "$PSScriptRoot\QlikClasses"
+    $scriptPath = "$PSScriptRoot\Clients"
     $qrsClientPath = Join-Path $scriptPath "SenseQRSClient.ps1"
     
     if (-not (Test-Path $qrsClientPath)) {
@@ -47,28 +52,28 @@ function Connect-SenseEngine {
     param(
         [Parameter(Mandatory = $true)]
         [string]$SenseServer,
-        
+
         [Parameter(Mandatory = $false)]
         [string]$VirtualProxy = "",
-        
+
         [Parameter(Mandatory = $false)]
         [string]$AppId = ""
     )
-    
-    $scriptPath = "$PSScriptRoot\QlikClasses"
+
+    $scriptPath = "$PSScriptRoot\Clients"
     $engineClientPath = Join-Path $scriptPath "SenseEngineClient.ps1"
-    
+
     if (-not (Test-Path $engineClientPath)) {
         throw "SenseEngineClient.ps1 not found at: $engineClientPath"
     }
 
     . $engineClientPath
 
+    $client = [QlikEngineClient]::new($SenseServer, $VirtualProxy)
     if ($AppId) {
-        return [QlikEngineClient]::new($SenseServer, $VirtualProxy, $AppId)
-    } else {
-        return [QlikEngineClient]::new($SenseServer, $VirtualProxy)
+        $client | Add-Member -MemberType NoteProperty -Name App -Value $client.OpenApp($AppId) -Force
     }
+    return $client
 }
 
 
