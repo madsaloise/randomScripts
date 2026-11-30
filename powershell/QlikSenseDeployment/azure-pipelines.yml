@@ -1,0 +1,148 @@
+# Qlik Sense release: Test -> Preprod -> Prod -> RP shared folder -> clean up
+# Kør manuelt når appsene på Test er markeret med DeployStatus = ReadyForDeploy.
+# en godkendelse inden at det rammer produktion
+# Export and Unmark (in Clean up) kører på Test-serverens agent; alt andet på produktionsserverens agent.
+
+trigger: none
+pr: none
+
+name: $(Date:yyyyMMdd)$(Rev:.r)   # release ID
+
+variables:
+  testPool: 'Qlik-Test-Agent'     # agent installeret på Test-serveren
+  prodPool: 'Qlik-Prod-Agent'     # agent installeret på produktionsserveren (Preprod + Prod)
+
+stages:
+- stage: Export
+  displayName: Export from Test
+  jobs:
+  - job: Export
+    pool:
+      name: ${{ variables.testPool }}
+    steps:
+    - checkout: self
+
+    # En udgivelse ad gangen: stop hvis en tidligere kørsel af denne pipeline stadig kører
+    # (f.eks. venter på godkendelse til Prod). Annuller den igangværende kørsel for at starte en ny.
+    - task: PowerShell@2
+      displayName: Check no other release is in progress
+      env:
+        SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+      inputs:
+        pwsh: false
+        targetType: inline
+        script: |
+          $project = [uri]::EscapeDataString($env:SYSTEM_TEAMPROJECT)
+          $uri  = "$($env:SYSTEM_COLLECTIONURI)$project/_apis/build/builds?definitions=$($env:SYSTEM_DEFINITIONID)&statusFilter=inProgress&api-version=7.0"
+          $runs = @((Invoke-RestMethod -Uri $uri -Headers @{ Authorization = "Bearer $env:SYSTEM_ACCESSTOKEN" }).value |
+                    Where-Object { $_.id -ne [int]$env:BUILD_BUILDID })
+          if ($runs.Count -gt 0) {
+            throw "Release $($runs[0].buildNumber) is still in progress. Finish or cancel that run first."
+          }
+
+    - task: PowerShell@2
+      displayName: Export marked apps
+      inputs:
+        pwsh: false              # Windows PowerShell 5.1
+        filePath: scripts/1-Export-FromTest.ps1
+        arguments: -OutputPath "$(Build.ArtifactStagingDirectory)\package"
+
+    - publish: $(Build.ArtifactStagingDirectory)\package
+      artifact: package
+
+- stage: Preprod
+  displayName: Deploy to Preprod
+  dependsOn: Export
+  jobs:
+  - deployment: Preprod
+    pool:
+      name: ${{ variables.prodPool }}
+    environment: Qlik-Preprod
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - checkout: self
+          - download: current
+            artifact: package
+          - task: PowerShell@2
+            displayName: Deploy to Preprod
+            inputs:
+              pwsh: false
+              filePath: scripts/2-Deploy-ToPreprod.ps1
+              arguments: -PackagePath "$(Pipeline.Workspace)\package"
+
+- stage: Prod
+  displayName: Promote to Prod
+  dependsOn: Preprod
+  jobs:
+  - deployment: Prod
+    pool:
+      name: ${{ variables.prodPool }}
+    environment: Qlik-Prod        # approval
+    strategy:
+      runOnce:
+        deploy:
+          steps:
+          - checkout: self
+          - download: current
+            artifact: package
+          - task: PowerShell@2
+            displayName: Promote to Prod
+            inputs:
+              pwsh: false
+              filePath: scripts/3-Promote-ToProd.ps1
+              arguments: -PackagePath "$(Pipeline.Workspace)\package"
+
+- stage: RP
+  displayName: Export for RP
+  dependsOn: Prod
+  jobs:
+  - job: RP
+    pool:
+      name: ${{ variables.prodPool }}
+    steps:
+    - checkout: self
+    - download: current
+      artifact: package
+    - task: PowerShell@2
+      displayName: Copy .qvf files to RP share
+      inputs:
+        pwsh: false              # Windows PowerShell 5.1 
+        filePath: scripts/4-Export-ForRP.ps1
+        arguments: -PackagePath "$(Pipeline.Workspace)\package"
+
+- stage: Cleanup
+  displayName: Clean up
+  dependsOn: RP
+  condition: succeeded()          # kun når alle stages har lykkes
+  jobs:
+  - job: Cleanup
+    displayName: Delete old backups
+    pool:
+      name: ${{ variables.prodPool }}
+    steps:
+    - checkout: self
+    - task: PowerShell@2
+      displayName: Delete backups older than the last releases
+      inputs:
+        pwsh: false
+        filePath: scripts/5-Remove-Backups.ps1
+
+  # Fjerner release property fra apps på Test (Test-agent).
+  # En error her påvirker ikke Prod, så bare en advarsel.
+  - job: Unmark
+    displayName: Unmark apps on Test
+    pool:
+      name: ${{ variables.testPool }}
+    steps:
+    - checkout: self
+    - download: current
+      artifact: package
+    - task: PowerShell@2
+      displayName: Remove release property on Test
+      continueOnError: true
+      inputs:
+        pwsh: false
+        filePath: scripts/6-Unmark-OnTest.ps1
+        arguments: -PackagePath "$(Pipeline.Workspace)\package"

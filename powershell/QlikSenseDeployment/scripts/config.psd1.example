@@ -1,0 +1,25 @@
+@{
+    # testserver og prod server angives
+    TestHost = 'qlik-test.company.local'     
+    ProdHost = 'qlik-prod.company.local'     # Preprod og Prod fremkommer af denne
+
+    TestStream = 'Test'    
+    PreprodStream = 'Preprod'
+    ProdStream    = 'Prod'
+
+    # Apps på teststream med nedenstående Custom property og tilhørende værdi udvælges til release
+    ReleasePropertyName  = 'DeployStatus'
+    ReleasePropertyValue = 'ReadyForDeploy'
+
+    # Apps markeret med RP bliver lagt i en package og gemt på RPSharePath
+    RPPropertyName  = 'Environment'
+    RPPropertyValue = 'RP'
+    RPSharePath = '\\fileserver\Qlik\RP'
+
+    # Backups af apps, som vi erstatter. Vi beholder op til 3 backups
+    BackupPath     = '\\fileserver\Qlik\Backup'
+    BackupWithData = $true
+    KeepBackupReleases = 3          # denne release + 2 bagud. Tidligere slettes.
+
+    ReloadTimeoutMinutes = 60
+}
